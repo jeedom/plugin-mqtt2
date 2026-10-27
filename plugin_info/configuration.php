@@ -21,8 +21,8 @@ if (!isConnect()) {
   include_file('desktop', '404', 'php');
   die();
 }
-$mode = mqtt2::getMode();
-if (mqtt2::isJeego() && config::byKey('mode', 'mqtt2') != $mode) {
+$mode = mqtt2::getConfiguredMode();
+if (config::byKey('mode', 'mqtt2', 'local') != $mode) {
   config::save('mode', $mode, 'mqtt2');
 }
 ?>
@@ -36,10 +36,8 @@ if (mqtt2::isJeego() && config::byKey('mode', 'mqtt2') != $mode) {
         <div class="col-md-7">
           <select class="configKey form-control" data-l1key="mode">
             <option value="none" disabled>{{A configurer}}</option>
-            <?php if (mqtt2::isJeego()) { ?>
-            <option value="jeego">{{Broker géré par Jeego (par défaut)}}</option>
-            <?php } else { ?>
             <option value="local">{{Broker local (par défaut)}}</option>
+            <?php if (!mqtt2::isJeego()) { ?>
             <option value="docker">{{Broker local docker}}</option>
             <?php } ?>
             <option value="remote">{{Broker distant}}</option>
@@ -47,7 +45,7 @@ if (mqtt2::isJeego() && config::byKey('mode', 'mqtt2') != $mode) {
         </div>
       </div>
 
-      <div class="form-group mqtt2Mode local docker jeego">
+      <div class="form-group mqtt2Mode local docker">
         <label class="col-md-4 control-label">{{Broker Mosquitto}}
           <sup><i class="fas fa-question-circle tooltips" title="{{Installer, désinstaller ou télécharger le certificat client du broker Mosquitto}}"></i></sup>
         </label>
@@ -63,7 +61,7 @@ if (mqtt2::isJeego() && config::byKey('mode', 'mqtt2') != $mode) {
         </div>
       </div>
 
-      <div class="form-group mqtt2Mode local docker jeego">
+      <div class="form-group mqtt2Mode local docker">
         <label class="col-md-4 control-label">{{Etat Broker Mosquitto}}</label>
         <div class="col-md-7">
           <span id="span_mqtt2MosquittoState" class="label label-info" data-mode="<?php echo htmlspecialchars($mode, ENT_QUOTES, 'UTF-8'); ?>">…</span>
@@ -176,14 +174,14 @@ if (mqtt2::isJeego() && config::byKey('mode', 'mqtt2') != $mode) {
           <input class="configKey form-control" data-l1key="jeedom::link">
         </div>
       </div>
-      <div class="form-group mqtt2Mode docker local jeego">
+      <div class="form-group mqtt2Mode docker local">
         <label class="col-md-4 control-label">{{Mqtt tranmission local}}</label>
         <div class="col-md-8"> 
           <a class="btn btn-xs btn-info" id="bt_mqtt2GetLocalMqttInformation"><i class="fas fa-info-circle"></i> {{Informations MQTT}}</a>
           <a class="btn btn-xs btn-warning" id="bt_mqtt2SendToLocalMqtt"><i class="fas fa-file-import"></i> {{Recevoir}}</a>
          </div>
       </div>
-      <div class="form-group mqtt2Mode docker local jeego">
+      <div class="form-group mqtt2Mode docker local">
         <label class="col-md-4 control-label">{{Mqtt transmission cloud service (non disponible)}}
           <sup><i class="fas fa-question-circle tooltips" title="{{Jeedom cloud est un service Jeedom MQTT qui permet d'envoyer des données sur un brocker cloud et d'en recevoir. C'est à utilisé pour faire discuter 2 jeedoms a travers internet (WAN)}}"></i></sup>
         </label>
@@ -208,7 +206,7 @@ if (mqtt2::isJeego() && config::byKey('mode', 'mqtt2') != $mode) {
     </div>
 
     <div class="col-lg-6">
-      <div class="form-group mqtt2Mode docker local jeego">
+      <div class="form-group mqtt2Mode docker local">
         <label class="col-md-4 control-label">{{Paramètres Mosquitto}}
           <?php if (mqtt2::isJeego()) { ?>
           <sup><i class="fas fa-question-circle tooltips" title="{{Sauvegarder et redémarrer Mosquitto pour prendre en compte les modifications de ce champ de configuration}}"></i></sup>
@@ -365,7 +363,7 @@ if (mqtt2::isJeego() && config::byKey('mode', 'mqtt2') != $mode) {
       if (mode === requestedMode || !document.body.contains(state[0])) return
       requestedMode = mode
       if (request) request.abort()
-      if (mode !== 'local' && mode !== 'jeego') {
+      if (mode !== 'local') {
         displayState('{{N/A}}', 'info')
         return
       }

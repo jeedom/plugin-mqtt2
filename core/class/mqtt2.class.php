@@ -25,9 +25,17 @@ class mqtt2 extends eqLogic {
       return trim((string) getenv('JEEGO_API_URL')) != '';
    }
 
-   public static function getMode($_mode = null) {
+   public static function getConfiguredMode($_mode = null) {
       $mode = $_mode === null ? config::byKey('mode', __CLASS__, 'local') : $_mode;
-      if (self::isJeego() && in_array($mode, array('', 'none', 'local', 'docker'), true)) {
+      if ($mode == 'jeego' || (self::isJeego() && in_array($mode, array('', 'none', 'docker'), true))) {
+         return 'local';
+      }
+      return $mode;
+   }
+
+   public static function getMode($_mode = null) {
+      $mode = self::getConfiguredMode($_mode);
+      if (self::isJeego() && $mode == 'local') {
          return 'jeego';
       }
       return $mode;
@@ -317,9 +325,7 @@ class mqtt2 extends eqLogic {
    }
 
    public static function installMosquitto($_mode = null) {
-      if ($_mode === null) {
-         $_mode = self::getMode();
-      }
+      $_mode = self::getMode($_mode);
       if ($_mode == 'remote') {
          return;
       }
