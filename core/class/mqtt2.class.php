@@ -21,6 +21,8 @@ require_once __DIR__  . '/../../../../core/php/core.inc.php';
 
 class mqtt2 extends eqLogic {
 
+   public static $_encryptConfigKey = array('mqtt::password');
+
    public static function createListenner() {
       $listeners = listener::searchClassFunctionOption('mqtt2', 'handleEvent');
       if (count($listeners) > 1) {
