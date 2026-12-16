@@ -1229,7 +1229,7 @@ class mqtt2 extends eqLogic {
             $eqLogic->save();
          }
          log::add('mqtt2', 'debug', 'EqLogic save, create cmd');
-         foreach ($_eqLogic['cmds'] as &$_cmd) {
+         foreach ($_eqLogic['cmds'] as $_cmd) {
             if ($_cmd['type'] == 'action') {
                $cmd = $eqLogic->getCmd(null, 'cmd/set/' . $_cmd['id']);
                if (!is_object($cmd)) {
