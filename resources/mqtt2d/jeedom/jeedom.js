@@ -18,7 +18,7 @@ const axios = require('axios');
 var express = require('express');
 const http = require('http');
 
-axios.defaults.httpAgent = new http.Agent({ keepAlive: false });
+axios.defaults.httpAgent = new http.Agent({ keepAlive: true });
 
 var Jeedom = {}
 Jeedom.log = {}
@@ -100,11 +100,29 @@ Jeedom.mergeDeep = function(target, ...sources) {
   return Jeedom.mergeDeep(target, ...sources);
 }
 
+Jeedom.hasConflict = function(target, source) {
+  for (const key in source) {
+    if (!(key in target)) {
+      continue;
+    }
+    if (Jeedom.isObject(target[key]) && Jeedom.isObject(source[key])) {
+      if (Jeedom.hasConflict(target[key], source[key])) {
+        return true;
+      }
+    } else if (target[key] !== source[key]) {
+      return true;
+    }
+  }
+  return false;
+}
+
 Jeedom.com.config = function(_apikey,_callback,_cycle){
   Jeedom.com.apikey = _apikey;
   Jeedom.com.callback = _callback;
   Jeedom.com.cycle = _cycle;
   Jeedom.com.changes = {};
+  Jeedom.com.queue = [];
+  Jeedom.com.sending = false;
   if(Jeedom.com.cycle > 0){
     setInterval(function() {
       if(Object.keys(Jeedom.com.changes).length > 0){
@@ -116,9 +134,10 @@ Jeedom.com.config = function(_apikey,_callback,_cycle){
 }
 
 Jeedom.com.add_changes = function(_key,_value){
+  var changes = {}
   if (_key.indexOf('::') != -1){
-    tmp_changes = {}
-    var changes = _value
+    var tmp_changes = {}
+    changes = _value
     var keys = _key.split('::').reverse();
     for (var k in keys){
       if (typeof tmp_changes[keys[k]] == 'undefined'){
@@ -128,29 +147,45 @@ Jeedom.com.add_changes = function(_key,_value){
       changes = tmp_changes
       tmp_changes = {}
     }
-    if (Jeedom.com.cycle <= 0){
-      Jeedom.com.send_change_immediate(changes)
-    }else{
-      Jeedom.com.changes = Jeedom.mergeDeep(Jeedom.com.changes,changes)
-    }
-  } else{
-    if (Jeedom.com.cycle <= 0){
-      Jeedom.com.send_change_immediate({_key:_value})
-    }else{
-      Jeedom.com.changes[_key] = _value
-    }
+  } else {
+    changes[_key] = _value
   }
+  if (Jeedom.com.cycle <= 0){
+    Jeedom.com.send_change_immediate(changes)
+    return
+  }
+  if (Jeedom.hasConflict(Jeedom.com.changes, changes)){
+    Jeedom.com.send_change_immediate(Jeedom.com.changes)
+    Jeedom.com.changes = {}
+  }
+  Jeedom.com.changes = Jeedom.mergeDeep(Jeedom.com.changes, changes)
 }
 
-Jeedom.com.send_change_immediate = function(_changes){
-  Jeedom.log.debug('Send data to jeedom : '+JSON.stringify(_changes));
+Jeedom.com.process_queue = function(){
+  if (Jeedom.com.sending || Jeedom.com.queue.length == 0) {
+    return
+  }
+  Jeedom.com.sending = true
+  var changes = Jeedom.com.queue.shift()
+  Jeedom.log.debug('Send data to jeedom : '+JSON.stringify(changes));
   axios({
     method : 'POST',
     url:Jeedom.com.callback+'?apikey='+Jeedom.com.apikey,
-    data: JSON.stringify(_changes)
+    data: JSON.stringify(changes)
   }).catch(function (error) {
-      Jeedom.log.error('Error on send to jeedom : '+JSON.stringify(error));
+    Jeedom.log.error('Error on send to jeedom : '+JSON.stringify(error));
+  }).finally(function() {
+    Jeedom.com.sending = false
+    Jeedom.com.process_queue()
   })
+}
+
+Jeedom.com.send_change_immediate = function(_changes){
+  if (!Jeedom.isObject(_changes) || Object.keys(_changes).length == 0) {
+    return
+  }
+  Jeedom.com.queue.push(_changes)
+  Jeedom.com.process_queue()
 }
 
 Jeedom.com.test = function(){
